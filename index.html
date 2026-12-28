@@ -377,7 +377,7 @@ const backup=()=>`<h2>Copia di sicurezza</h2><p class="m">I dati sono solo su qu
 function restore(t){try{const o=JSON.parse(t.trim());reg(o.custom);const ok=o&&o.days&&Object.values(o.days).every(l=>Array.isArray(l)&&l.every(k=>EX[k]))&&Array.isArray(o.log)&&o.log.every(l=>EX[l.k]&&isFinite(l.kg)&&isFinite(l.reps)&&/^\d{4}-\d\d-\d\d$/.test(l.date));
  if(!ok)return false;o.log.forEach(l=>{l.kg=+l.kg;l.reps=+l.reps;if(!['Facile','Giusta','Dura'].includes(l.feel))delete l.feel});
  S={custom:(o.custom||[]).filter(c=>EX[c.id]),days:o.days,log:o.log,ready:true,name:String(o.name||'').slice(0,24),rest:[60,90,120,180].includes(o.rest)?o.rest:90,cfg:{},friends:{}};
- S.still=!!o.still;S.notes={};for(const[k,v]of Object.entries(o.notes||{}))if(EX[k])S.notes[k]=String(v).slice(0,200);
+ S.still=!!o.still;if(/^PAL-[A-Z0-9]{16}$/.test(o.grp)&&/^[0-9a-f-]{36}$/.test(o.me)){S.grp=o.grp;S.me=o.me}S.notes={};for(const[k,v]of Object.entries(o.notes||{}))if(EX[k])S.notes[k]=String(v).slice(0,200);
  for(const[k,v]of Object.entries(o.cfg||{}))if(EX[k])S.cfg[k]=[+v[0]||1,+v[1]||1];
  for(const[n,v]of Object.entries(o.friends||{}))S.friends[n]={s:+v.s||0,p:+v.p||0,m:String(v.m)};save();return true}catch(e){return false}}
 function setsByGroup(){const o={};for(const[g,ks]of Object.entries(GROUPS))o[g]=S.log.filter(l=>ks.includes(l.k)).length;return o}
@@ -393,14 +393,28 @@ function stats(){const m=iso(new Date()).slice(0,7),d=new Set(S.log.filter(l=>l.
 const code=()=>'GYM1.'+btoa(unescape(encodeURIComponent(JSON.stringify(stats()))));
 function addFriend(t){try{const o=JSON.parse(decodeURIComponent(escape(atob(t.match(/GYM1\.([A-Za-z0-9+/=]+)/)[1]))));if(!o.n||!isFinite(o.s)||!isFinite(o.p)||!/^\d{4}-\d\d$/.test(o.m))return false;
  (S.friends=S.friends||{})[String(o.n).slice(0,24)]={s:+o.s,p:+o.p,m:o.m};save();return true}catch(e){return false}}
-function friends(){const me=stats(),all=Object.entries(S.friends||{}).map(([n,v])=>({...v,n})),list=[{...me,me:1},...all.filter(x=>x.m===me.m)].sort((a,b)=>b.s-a.s||b.p-a.p),old=all.filter(x=>x.m!==me.m);
- const del=n=>`<button data-a="delf" data-v="${esc(encodeURIComponent(n))}" aria-label="Rimuovi ${esc(n)}">×</button>`;
+const SB_URL='https://apuqqgiedfviglcauylp.supabase.co',SB_KEY='sb_publishable_eH9TnX3c0yLxQZADJapJqw_lcKw1jKq';
+let net='',leaving=false;
+const uuid=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-')};
+const newCode=()=>'PAL-'+[...crypto.getRandomValues(new Uint8Array(16))].map(x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');
+async function rpc(fn,body){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});if(!r.ok)throw new Error(r.status);const x=await r.text();return x?JSON.parse(x):null}finally{clearTimeout(t)}}
+const board=()=>{if(!setup&&tab===3)render()};
+async function sync(){const g=S.grp;if(!g||!S.name)return;const me=stats();net='Aggiornamento…';board();
+ try{const rows=await rpc('sync_scores',{p_grp:g,p_member:S.me,p_name:S.name.slice(0,24),p_month:me.m,p_sessions:Math.min(31,me.s),p_gain:Math.max(-100,Math.min(1000,me.p))});
+  if(S.grp!==g)return;S.board=rows;net='';save()}catch(e){net='Classifica non raggiungibile. Controlla la connessione e riprova.'}board()}
+function join(code){const n=(document.getElementById('name').value||'').trim(),m=document.getElementById('gmsg');if(!n){m.textContent='Scrivi prima il tuo nome.';return false}
+ if(!code){m.textContent='Codice non valido: incolla il messaggio ricevuto.';return false}S.name=n.slice(0,24);S.me=S.me||uuid();S.grp=code;S.board=[];save();sync();return true}
+function friends(){
+ if(!S.grp)return`<h1>Sfide</h1><p class="m">Crea un gruppo e invita gli amici: la classifica si aggiorna da sola.</p>
+ <div class="box"><h2>Il tuo nome</h2><input id="name" class="txt" maxlength="24" value="${esc(S.name||'')}" placeholder="Come ti vedono gli amici" aria-label="Il tuo nome"><button class="go" data-a="gnew">Crea un gruppo</button></div>
+ <div class="box"><h2>Hai un invito?</h2><textarea id="gcode" class="txt" rows="2" placeholder="Incolla qui il messaggio o il codice" aria-label="Codice del gruppo"></textarea><button class="go" data-a="gjoin">Entra nel gruppo</button></div>
+ <p class="m" id="gmsg" aria-live="polite"></p><p class="m">Gli amici vedono solo nome, allenamenti del mese e percentuale di miglioramento.</p>`;
+ const month=iso(new Date()).slice(0,7),rows=(S.board||[]).slice().sort((a,b)=>(b.month===month)-(a.month===month)||b.sessions-a.sessions||b.gain-a.gain);
  return`<h1>Sfide</h1><p class="m">Classifica del mese: contano le presenze, poi il miglioramento.</p>
- ${list.map((x,i)=>`<div class="card rank ${i?'':'first'} ${x.me?'me':''}"><span class="n">${i+1}</span><div class="w"><b>${x.me?'Tu':esc(x.n)}</b><div class="m">${+x.s} ${+x.s===1?'allenamento':'allenamenti'} · <span class="pct ${x.p<0?'neg':''}">${x.p>0?'+':''}${+x.p}%</span></div></div>${x.me?'':del(x.n)}</div>`).join('')}
- ${old.map(x=>`<div class="card rank"><span class="n">–</span><div class="w"><b>${esc(x.n)}</b><div class="m">Chiedi un codice nuovo per questo mese</div></div>${del(x.n)}</div>`).join('')}
- ${all.length?'':'<p class="m">Per ora ci sei solo tu. Invita un amico qui sotto.</p>'}
- <div class="box"><h2>1. Invia la tua sfida</h2><p class="m">Scrivi il tuo nome e manda il messaggio su WhatsApp.</p><input id="name" class="txt" maxlength="24" value="${esc(S.name||'')}" placeholder="Il tuo nome" aria-label="Il tuo nome"><button class="go" data-a="share">Invia a un amico</button><p class="m" id="msg" aria-live="polite"></p><textarea id="mine" class="txt" readonly hidden></textarea></div>
- <div class="box"><h2>2. Aggiungi un amico</h2><p class="m">Copia il messaggio che ti ha mandato, poi tocca il pulsante.</p><button class="go" data-a="pasteadd">Incolla e aggiungi</button><p class="m" id="amsg" aria-live="polite"></p><textarea id="paste" class="txt" rows="3" placeholder="Oppure incollalo qui" aria-label="Messaggio ricevuto"></textarea><button data-a="add">Aggiungi</button></div>`}
+ ${rows.map((x,i)=>{const cur=x.month===month,p=+x.gain;return`<div class="card rank ${i===0&&cur?'first':''} ${x.me?'me':''}"><span class="n">${cur?i+1:'–'}</span><div class="w"><b>${esc(x.name)}${x.me?' (tu)':''}</b><div class="m">${cur?`${+x.sessions} ${+x.sessions===1?'allenamento':'allenamenti'} · <span class="pct ${p<0?'neg':''}">${p>0?'+':''}${p}%</span>`:'Non ancora aggiornato questo mese'}</div></div></div>`}).join('')}
+ <p class="m" aria-live="polite">${net}</p>
+ <button class="go" data-a="ginvite">Invita un amico</button><div class="two"><button data-a="grefresh">Aggiorna</button><button data-a="gleave">${leaving?'Tocca ancora per uscire':'Esci dal gruppo'}</button></div>
+ <p class="m" id="gmsg" aria-live="polite"></p><textarea id="mine" class="txt" rows="3" readonly hidden></textarea>`}
 let edit=active()[0]??1;
 function config(){
  if(setup===1)return`<div class="stage">${`<svg viewBox="0 0 320 200" id="man" data-k="squat"></svg>`}</div><h1>Ciao!</h1><p class="m">Creiamo la tua scheda: scegli giorni ed esercizi.</p><button class="go" data-a="go">Inizia</button>`;
@@ -441,7 +455,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
   if(!navigator.clipboard?.readText){no('Incollalo nel riquadro qui sotto.');return}
   navigator.clipboard.readText().then(t=>{if(addFriend(t))render();else no('Negli appunti non c\'è un codice valido.')},()=>no('Incollalo nel riquadro qui sotto.'));return}
  if(a==='add'){if(!addFriend(document.getElementById('paste').value)){document.getElementById('paste').value='';document.getElementById('paste').placeholder='Codice non valido, riprova';return}}
- if(a==='set'){if(!(kg>0)&&!BW.has(S.days[day][ix])){document.getElementById('rest').textContent='Inserisci prima il carico';return}const k=S.days[day][ix];const old=best(k);S.log.push({k,kg,reps,date:iso(new Date()),t:Date.now()});save();render();startRest();toast('Serie registrata');if(old&&best(k)>old){const p=document.getElementById('coach');if(p)p.textContent='Nuovo record personale'}return}
+ if(a==='set'){if(!(kg>0)&&!BW.has(S.days[day][ix])){document.getElementById('rest').textContent='Inserisci prima il carico';return}const k=S.days[day][ix];const old=best(k);S.log.push({k,kg,reps,date:iso(new Date()),t:Date.now()});save();render();startRest();sync();toast('Serie registrata');if(old&&best(k)>old){const p=document.getElementById('coach');if(p)p.textContent='Nuovo record personale'}return}
  if(a==='go')setup=2;
  if(a==='undo')toast('Serie annullata');
  if(a==='done')toast('Scheda salvata');
@@ -456,6 +470,14 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  if(a==='go_ex'){ix=+v;kg=null;reps=null;stopCoach();stopRest()}
  if(a==='delday'){if(armed===v){S.log=S.log.filter(l=>l.date!==v);armed='';save();toast('Giornata eliminata')}else armed=v}
  if(a!=='delday')armed='';
+ if(a==='gnew'){if(!join(newCode()))return}
+ if(a==='gjoin'){const x=document.getElementById('gcode').value.toUpperCase().match(/PAL-[A-Z0-9]{16}/);if(!join(x&&x[0]))return}
+ if(a==='grefresh'){sync();return}
+ if(a==='ginvite'){const t='Sfidami in palestra! Apri https://val46220.github.io/Gym-app/ , vai in Sfide e incolla questo codice: '+S.grp,m=document.getElementById('gmsg'),x=document.getElementById('mine'),show=()=>{x.hidden=false;x.value=t;x.select();m.textContent='Copia il testo e mandalo.'};
+  if(navigator.share)navigator.share({text:t}).catch(e=>{if(e.name!=='AbortError')show()});else navigator.clipboard?navigator.clipboard.writeText(t).then(()=>m.textContent='Invito copiato.',show):show();return}
+ if(a==='gleave'){if(!leaving){leaving=true;render();return}leaving=false;rpc('leave_group',{p_grp:S.grp,p_member:S.me}).then(()=>{delete S.grp;delete S.board;net='';save();board()},()=>{net='Sei offline: riprova per uscire.';board()});return}
+ if(a!=='gleave')leaving=false;
+ if(a==='tab'&&v==='3')setTimeout(sync);
  if(a==='rsec'){S.rest=+v;save()}
  if(a==='up'){const l=S.days[edit],i=l.indexOf(v);if(i>0)[l[i-1],l[i]]=[l[i],l[i-1]]}
  if(a==='export'){const t=JSON.stringify(S),box=document.getElementById('bk'),m=document.getElementById('bkmsg'),show=()=>{box.value=t;box.select();m.textContent='Copia il testo selezionato.'};navigator.clipboard?navigator.clipboard.writeText(t).then(()=>m.textContent='Copiato. Incollalo nelle Note.',show):show();return}
@@ -522,7 +544,9 @@ document.addEventListener('touchstart',e=>{const on=e.target.closest('.stage')&&
 document.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))document.querySelector(`.two [data-a=ex][data-v="${dx<0?1:-1}"]`)?.click()},{passive:true});
 let seen=iso(new Date());
 document.addEventListener('visibilitychange',()=>{if(document.hidden||seen===iso(new Date()))return;seen=iso(new Date());day=nextDay();ix=0;kg=null;reps=null;stopCoach();stopRest();if(!setup)render()});
-paused=reduce||!!S.still;render();requestAnimationFrame(frame);
+paused=reduce||!!S.still;render();sync();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});requestAnimationFrame(frame);
 </script>
 
+<script src="recovery.js"></script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')</script></body></html>
