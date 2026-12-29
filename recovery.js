@@ -63,16 +63,10 @@ function view(){
  <div class="rc-key"><span>${sw('hi')}Recuperato</span><span>${sw('mid')}Parziale</span><span>${sw('lo')}Basso</span><span>${sw('none')}Nessun dato</span></div>
  <div class="box"><div class="rc-head"><div><h2>${M[sel][0]}</h2><p class="m">${STATE[level(r)]}</p></div><b class="rc-pct">${r?r.pct+'%':'—'}</b></div>
  ${r?`<div class="bar"><i style="width:${r.pct}%"></i></div>`+(r.other?row('Ultima attività',SPORT[r.other.s][0]+' · '+r.other.min+' min · '+ago(r.other.t)):'')+row('Stima al recupero completo',r.hours?'circa '+r.hours+' ore':'completato')+(r.gym?row('Ultimo allenamento pesi',new Date(r.date+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}))+row('Tempo trascorso',ago(r.t))+row('Serie dirette',r.sets)+row('Serie indirette',r.aux)+row('Ripetizioni',r.reps)+row('Volume',f(Math.round(r.vol))+' kg')+row('Intensità media',Math.round(100*r.int.reduce((a,b)=>a+b,0)/r.int.length)+'%')+row('Sforzo percepito',usual||'non registrato')+row('Sedute negli ultimi 28 giorni',r.n):''):'<p class="m">Registra una serie che coinvolge questo muscolo per vedere la stima.</p>'}</div>
- ${sportView()}<h2>Tutti i muscoli</h2><div class="group">${ids.map(i=>`<button class="rc-row" data-a="rcm" data-v="${i}">${sw(level(d[i]))}<span>${M[i][0]}</span><b>${d[i]?d[i].pct+'%':'—'}</b></button>`).join('')}</div>
+ <h2>Tutti i muscoli</h2><div class="group">${ids.map(i=>`<button class="rc-row" data-a="rcm" data-v="${i}">${sw(level(d[i]))}<span>${M[i][0]}</span><b>${d[i]?d[i].pct+'%':'—'}</b></button>`).join('')}</div>
 `}
 
-let pick={s:'boxe',min:60,eff:'Giusta'};
 const today=()=>iso(new Date());
-const chips=(act,items,cur)=>`<div class="row">${items.map(([v,t])=>`<button data-a="${act}" data-v="${v}" class="${cur(v)?'on':''}">${t}</button>`).join('')}</div>`;
-function sportView(){const x=sport(),done=x.log.filter(l=>l.date===today()),names=Object.entries(SPORT).map(([k,v])=>[k,v[0]]);
- return`<h2 id="sport">Boxe e nuoto</h2><div class="box"><h2>Registra oggi</h2>${chips('spk',names,v=>v===pick.s)}${chips('spm',[30,45,60,90].map(m=>[m,m+' min']),v=>v===pick.min)}${chips('spe',['Facile','Giusta','Dura'].map(e=>[e,e]),v=>v===pick.eff)}
- <button class="go" data-a="spadd">Registra ${SPORT[pick.s][0]}</button>${done.map(l=>`<div class="li"><span>${SPORT[l.s][0]} · ${l.min} min · ${l.eff}</span><button data-a="spdel" data-v="${l.t}" aria-label="Elimina">×</button></div>`).join('')}</div>
- <p class="m">I giorni di boxe e nuoto si scelgono nella scheda, insieme agli esercizi.</p>`}
 
 const style=document.createElement('style');style.textContent=`
 .rc-bodies{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--soft);border-radius:18px;padding:14px 8px;margin-top:16px}.rc-bodies>svg{position:absolute}.rc-bodies figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}.rc-bodies figure svg{width:100%;display:block}
@@ -81,7 +75,7 @@ const style=document.createElement('style');style.textContent=`
 .rc-key{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;margin:12px 0}.rc-key span{display:flex;align-items:center;gap:6px}
 .rc-sw{width:14px;height:14px;flex:none;border-radius:4px;border:1px solid #0d0d0d;background:#fff}.rc-sw.mid{background:repeating-linear-gradient(45deg,#0d0d0d 0 2px,#fff 2px 4.5px)}.rc-sw.lo{background:#0d0d0d}.rc-sw.none{background:#e4e4e4;border-style:dashed;border-color:#8a8a8a}
 .rc-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.rc-days button{padding:10px 0}
-.box .row{margin-bottom:8px}
+.box .row{margin-bottom:8px}.week~.box{margin-bottom:14px}
 .rc-head{display:flex;justify-content:space-between;align-items:center}.rc-head h2,.rc-head p{margin:0}.rc-pct{font-size:40px;letter-spacing:-.03em}
 .box .li{justify-content:space-between;font-size:14px}.box .li span{width:auto}
 .rc-row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;text-align:left}.rc-row:last-child{border:0}.rc-row span{flex:1}`;
@@ -97,17 +91,16 @@ function planSport(){const x=sport(),h=[...app.querySelectorAll('h2')].find(e=>e
 window.render=function(){base();if(setup){if(setup!==1)planSport();return}if(tab===1)app.innerHTML=view();
  if(tab===4){const x=sport();app.querySelectorAll('.week i').forEach((c,i)=>{if(!c.className&&Object.keys(SPORT).some(k=>x.days[k].includes(i)))c.className='p'});}
  if(tab===4){const x=sport(),names=Object.keys(SPORT).filter(k=>x.days[k].includes(wd(new Date()))),done=k=>x.log.some(l=>l.s===k&&l.date===today());
-  if(names.length)app.querySelector('.week')?.insertAdjacentHTML('afterend',`<div class="card"><div><b>Oggi: ${names.map(k=>SPORT[k][0]).join(' e ')}</b><div class="m">${names.every(done)?'Registrato':'Registralo quando hai finito'}</div></div><button data-a="spgo" data-v="${names.find(k=>!done(k))||names[0]}">Apri</button></div>`)}};
-// cancella i dati di Salute salvati dalla versione precedente
-try{localStorage.removeItem('palestra-health-v1')}catch(e){}
+  names.slice().reverse().forEach(k=>{const l=x.log.find(l=>l.s===k&&l.date===today());app.querySelector('.week')?.insertAdjacentHTML('afterend',l
+   ?`<div class="card"><div><b>${SPORT[k][0]} fatto</b><div class="m">${l.eff} · conta nel recupero</div></div><button data-a="spdel" data-v="${l.t}">Annulla</button></div>`
+   :`<div class="box"><b>Oggi: ${SPORT[k][0]}</b><p class="m">Quando hai finito, tocca com'è andata.</p><div class="row">${['Facile','Giusta','Dura'].map(e=>`<button data-a="spdone" data-v="${k}:${e}">${e}</button>`).join('')}</div></div>`)})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,v=b.dataset.v,keep=()=>{save();render();window.dispatchEvent(new Event('palestra-changed'))};
  if(a==='rcm'){sel=v;render()}
- else if(a==='spk'){pick.s=v;render()}else if(a==='spm'){pick.min=+v;render()}else if(a==='spe'){pick.eff=v;render()}
- else if(a==='spadd'){sport().log.push({...pick,date:today(),t:Date.now()});sport().log=sport().log.slice(-300);keep()}
+ else if(a==='spdone'){const[k,eff]=v.split(':');if(!sport().log.some(l=>l.s===k&&l.date===today())){sport().log.push({s:k,min:60,eff,date:today(),t:Date.now()});sport().log=sport().log.slice(-300);keep()}}
  else if(a==='spdel'){const x=sport();x.log=x.log.filter(l=>l.t!==+v);keep()}
  else if(a==='spd'){const[k,i]=v.split(':'),d=sport().days[k],n=d.indexOf(+i);n<0?d.push(+i):d.splice(n,1);keep()}
- else if(a==='spgo'){pick.s=v;tab=1;render();document.getElementById('sport')?.scrollIntoView()}else if(b.dataset.a==='tab'&&b.dataset.v==='1')scrollTo(0,0)});
+else if(b.dataset.a==='tab'&&b.dataset.v==='1')scrollTo(0,0)});
 document.addEventListener('keydown',e=>{const b=e.target.closest?.('.rc-m');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel=b.dataset.v;render()}});
 window.RC={analyse,musclesOf,names:Object.fromEntries(Object.entries(M).map(([k,v])=>[k,v[0]])),sport,SPORT};
 render();
