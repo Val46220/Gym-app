@@ -5,7 +5,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>body{margin:0;padding-top:env(safe-area-inset-top,0px)}[hidden]{display:none!important}*{box-sizing:border-box}</style></head><body>
 <title>La mia palestra</title>
-<meta name="claude:search" content="Prototipo di app per la palestra in italiano, bianca e minimale. Scegli giorni ed esercizi, guardi un omino animato che esegue il movimento, segni carico e serie e segui progressi e costanza.">
+<meta name="claude:search" content="Prototipo di app per la palestra in italiano, bianca e minimale. Scegli giorni ed esercizi, guardi un omino animato che esegue il movimento, segni carico e serie e controlla il recupero dei muscoli e la costanza.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* una colonna stile telefono, barra in basso; solo tema chiaro, come richiesto */
@@ -334,14 +334,6 @@ function today(){
  <details data-g="rec" ${openG.has('rec')?'open':''}><summary>Recupero · ${restSec()} secondi</summary><div class="row">${[60,90,120,180].map(x=>`<button data-a="rsec" data-v="${x}" class="${restSec()===x?'on':''}">${x}s</button>`).join('')}</div></details>
  ${note(k)}
  <div class="two"><button data-a="ex" data-v="-1">‹ Precedente</button><button data-a="ex" data-v="1">Successivo ›</button></div>`}
-function progress(){
- 
- return`<h1>Progressi</h1>${hero()}<h2>Esercizi</h2><p class="m">Massimale stimato (formula di Epley), primo allenamento contro l'ultimo. A corpo libero contano le ripetizioni.</p>`+Object.keys(EX).map(k=>{
-  const by={};S.log.filter(l=>l.k===k&&metric(l,k)>0).forEach(l=>by[l.date]=Math.max(by[l.date]||0,metric(l,k)));
-  const v=Object.keys(by).sort().map(d=>by[d]);if(!v.length)return'';
-  const p=Math.round((v[v.length-1]/v[0]-1)*100);
-  const lo=Math.min(...v),hi=Math.max(...v),pts=v.map((x,i)=>`${4+i*92/Math.max(1,v.length-1)},${26-(hi>lo?(x-lo)/(hi-lo):.5)*22}`).join(' ');
-  return`<div class="card"><div><b>${EX[k][0]}</b>${v.length>1?`<svg viewBox="0 0 100 30" width="120" height="36" style="display:block" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="var(--fg)" stroke-width="2"/></svg>`:''}<div class="m">Ultimo carico ${f(lastKg(k))} kg</div></div>${v.length>1?`<span class="pct ${p<0?'neg':''}">${p>0?'+':''}${p}%</span>`:'<span class="m">serve un altro giorno</span>'}</div>`}).join('')+(S.log.length?'':'<div class="empty"><b>Ancora nessun dato</b><p class="m">Registra la prima serie: qui vedrai l\'andamento di ogni esercizio.</p><button data-a="tab" data-v="0">Vai all\'allenamento</button></div>')}
 function habit(){
  const n=new Date(),y=n.getFullYear(),m=n.getMonth(),dates=new Set(S.log.map(l=>l.date));let c='LMMGVSD'.split('').map(x=>`<b>${x}</b>`).join('')+'<i></i>'.repeat(wd(new Date(y,m,1)));
  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const x=new Date(y,m,d);c+=`<i class="${dates.has(iso(x))?'d':active().includes(wd(x))?'p':''}">${d}</i>`}
@@ -377,16 +369,9 @@ const backup=()=>`<h2>Copia di sicurezza</h2><p class="m">I dati sono solo su qu
 function restore(t){try{const o=JSON.parse(t.trim());reg(o.custom);const ok=o&&o.days&&Object.values(o.days).every(l=>Array.isArray(l)&&l.every(k=>EX[k]))&&Array.isArray(o.log)&&o.log.every(l=>EX[l.k]&&isFinite(l.kg)&&isFinite(l.reps)&&/^\d{4}-\d\d-\d\d$/.test(l.date));
  if(!ok)return false;o.log.forEach(l=>{l.kg=+l.kg;l.reps=+l.reps;if(!['Facile','Giusta','Dura'].includes(l.feel))delete l.feel});
  S={custom:(o.custom||[]).filter(c=>EX[c.id]),days:o.days,log:o.log,ready:true,name:String(o.name||'').slice(0,24),rest:[60,90,120,180].includes(o.rest)?o.rest:90,cfg:{},friends:{}};
- S.still=!!o.still;if(/^PAL-[A-Z0-9]{16}$/.test(o.grp)&&/^[0-9a-f-]{36}$/.test(o.me)){S.grp=o.grp;S.me=o.me}S.notes={};for(const[k,v]of Object.entries(o.notes||{}))if(EX[k])S.notes[k]=String(v).slice(0,200);
+ S.still=!!o.still;if(o.sport&&o.sport.days&&Array.isArray(o.sport.log))S.sport=o.sport;if(/^PAL-[A-Z0-9]{16}$/.test(o.grp)&&/^[0-9a-f-]{36}$/.test(o.me)){S.grp=o.grp;S.me=o.me}S.notes={};for(const[k,v]of Object.entries(o.notes||{}))if(EX[k])S.notes[k]=String(v).slice(0,200);
  for(const[k,v]of Object.entries(o.cfg||{}))if(EX[k])S.cfg[k]=[+v[0]||1,+v[1]||1];
  for(const[n,v]of Object.entries(o.friends||{}))S.friends[n]={s:+v.s||0,p:+v.p||0,m:String(v.m)};save();return true}catch(e){return false}}
-function setsByGroup(){const o={};for(const[g,ks]of Object.entries(GROUPS))o[g]=S.log.filter(l=>ks.includes(l.k)).length;return o}
-function hero(){const n=setsByGroup(),w=g=>+(5+Math.min(11,Math.sqrt(n[g]||0)*.9)).toFixed(1),lv=1+Math.floor(S.log.length/40),arms=(w('Bicipiti')+w('Tricipiti'))/2;
- let svg=L([[150,128],[136,160],[134,192]],w('Gambe')+2)+L([[170,128],[184,160],[186,192]],w('Gambe')+2)
- +`<path d="M${150-w('Schiena')*2.2} 68H${170+w('Schiena')*2.2}L170 130H150Z" fill="var(--fg)" stroke="var(--fg)" stroke-width="${w('Petto')}" stroke-linejoin="round"/>`
- +L([[160,104],[160,128]],w('Addome')+6)+head([160,38]);
- for(const m of[-1,1]){const sx=160+m*(14+w('Schiena')*2.2);svg+=L([[sx,70],[sx+m*16,98]],arms+2)+L([[sx+m*16,98],[sx+m*14,130]],arms*.7+2)+C([sx,70],w('Spalle')*.9)}
- return`<h2>Profilo muscolare · livello ${lv}</h2><div class="stage"><svg viewBox="0 0 320 202" role="img" aria-label="Il tuo omino, cresce con le serie fatte">${svg}</svg></div><p class="m">La figura si sviluppa in base alle serie registrate per ogni gruppo. ${40-S.log.length%40} serie al prossimo livello.</p><div class="row">${Object.entries(n).map(([g,v])=>`<span class="m">${g}: <b>${v}</b></span>`).join(' · ')}</div>`}
 function stats(){const m=iso(new Date()).slice(0,7),d=new Set(S.log.filter(l=>l.date.startsWith(m)).map(l=>l.date)),gains=[];
  for(const k of Object.keys(EX)){const by={};S.log.filter(l=>l.k===k&&metric(l,k)>0).forEach(l=>by[l.date]=Math.max(by[l.date]||0,metric(l,k)));const v=Object.keys(by).sort().map(x=>by[x]);if(v.length>1)gains.push(v[v.length-1]/v[0]-1)}
  return{n:S.name||'Tu',m,s:d.size,p:gains.length?Math.round(gains.reduce((a,b)=>a+b,0)/gains.length*100):0}}
@@ -426,9 +411,9 @@ function config(){
 let lastView='';
 function render(){
  const view=setup+':'+tab;if(view!==lastView){lastView=view;app.classList.remove('in');requestAnimationFrame(()=>app.classList.add('in'))}
- app.innerHTML=setup?config():[today,progress,habit,friends,home,settings][tab]()+(tab===0?'<p style="text-align:center"><button data-a="edit">Modifica scheda</button></p>':'');
+ app.innerHTML=setup?config():[today,()=>'<h1>Recupero</h1><p class="m">Chiudi e riapri l\'app.</p>',habit,friends,home,settings][tab]()+(tab===0?'<p style="text-align:center"><button data-a="edit">Modifica scheda</button></p>':'');
  nav.hidden=!!setup;
- nav.innerHTML=[['Home',4],['Allena',0],['Progressi',1],['Costanza',2],['Sfide',3]].map(([n,i])=>`<button data-a="tab" data-v="${i}" class="${i===tab||(tab===5&&i===4)?'on':''}">${ico(ICONS[i])}<span>${n}</span></button>`).join('')}
+ nav.innerHTML=[['Home',4],['Allena',0],['Recupero',1],['Costanza',2],['Sfide',3]].map(([n,i])=>`<button data-a="tab" data-v="${i}" class="${i===tab||(tab===5&&i===4)?'on':''}">${ico(ICONS[i])}<span>${n}</span></button>`).join('')}
 let timer,restEnd=0;
 function stopRest(){clearInterval(timer);document.getElementById('rt')?.remove()}
 function startRest(){stopRest();restEnd=Date.now()+restSec()*1000;const d=document.createElement('div');d.id='rt';d.innerHTML='<b id="rtv" role="timer"></b><button data-a="more">+15s</button><button data-a="skip">Salta</button>';document.body.append(d);
@@ -508,7 +493,7 @@ function diary(){const by={};S.log.forEach(l=>(by[l.date]=by[l.date]||[]).push(l
   return`<details data-g="h${d}" ${openG.has('h'+d)?'open':''}><summary>${new Date(d+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'})}</summary><p class="m">${L2.length} serie${min?' · '+min+' minuti':''} · ${f(Math.round(L2.reduce((a,l)=>a+l.kg*l.reps,0)))} kg</p>${Object.entries(ex).map(([k,v])=>`<div class="card"><div><b>${EX[k][0]}</b><div class="m">${v.map(l=>BW.has(k)&&!l.kg?l.reps:f(l.kg)+' kg × '+l.reps).join(' · ')}</div></div></div>`).join('')}<button data-a="delday" data-v="${d}">${armed===d?'Tocca ancora per eliminare':'Elimina questa giornata'}</button></details>`}).join(''):'<p class="m">Qui troverai ogni allenamento, serie per serie.</p>'}`}
 let wipe=false;
 const ico=p=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-const ICONS={4:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',0:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',1:'<path d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7"/>',2:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>',3:'<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8"/>'};
+const ICONS={4:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',0:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',1:'<circle cx="12" cy="5" r="2.5"/><path d="M5 10h14M12 9v6M12 15l-4 6M12 15l4 6"/>',2:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>',3:'<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8"/>'};
 const GEAR=`<button class="icon" data-a="tab" data-v="5" aria-label="Impostazioni">${ico('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')}</button>`;
 function home(){const n=new Date(),h=n.getHours(),hi=h<12?'Buongiorno':h<18?'Buon pomeriggio':'Buonasera',d=nextDay(),list=d===null?[]:S.days[d],today=d===wd(n);
  const dates=new Set(S.log.map(l=>l.date)),mon=new Date(n.getFullYear(),n.getMonth(),n.getDate()-wd(n)),key=i=>iso(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));
@@ -549,4 +534,5 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});r
 </script>
 
 <script src="recovery.js"></script>
+<script src="notify.js"></script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js')</script></body></html>
