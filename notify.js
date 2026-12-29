@@ -34,7 +34,7 @@ async function disable(){prefs().on=false;save();msg='Notifiche disattivate.';re
  try{(await(await registration()).pushManager.getSubscription())?.unsubscribe()}catch(e){}}
 const base=window.render;
 window.render=function(){base();if(tab!==5||setup)return;const p=prefs(),h=[...app.querySelectorAll('h2')].find(x=>x.textContent==='Scheda');
- h?.insertAdjacentHTML('beforebegin',`<h2>Notifiche</h2><p class="m">Giorni di allenamento, muscoli da far riposare e sorpassi nelle sfide.</p>
+ h?.insertAdjacentHTML('beforebegin',`<h2>Notifiche</h2><p class="m">Giorni di allenamento, muscoli da far riposare e sorpassi nelle sfide. Se le attivi, sul server vengono salvati il recapito del telefono per le notifiche e i messaggi in programma.</p>
  <label class="m" for="ntime">Ora del promemoria</label><input id="ntime" class="txt" type="time" value="${p.time}">
  <button class="go" data-a="${p.on?'noff':'non'}">${p.on?'Disattiva notifiche':'Attiva notifiche'}</button><p class="m" aria-live="polite">${msg}</p>`)};
 let timer;

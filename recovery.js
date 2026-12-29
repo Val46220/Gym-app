@@ -17,7 +17,15 @@ const HOUR=36e5,when=l=>l.t||new Date(l.date+'T18:00').getTime();
 const e1=l=>BW.has(l.k)&&!l.kg?l.reps:l.kg*(1+l.reps/30);
 /* boxe e nuoto: quanto lavora ogni muscolo (stima generale) */
 const SPORT={boxe:['Boxe',{spalle:1,addome:.8,polpacci:.8,tricipiti:.7,petto:.4,schiena:.4,quadricipiti:.4,bicipiti:.3}],
- nuoto:['Nuoto',{schiena:1,spalle:1,tricipiti:.7,petto:.6,addome:.5,bicipiti:.4,quadricipiti:.3,femorali:.3,glutei:.3,polpacci:.2}]};
+ nuoto:['Nuoto',{schiena:1,spalle:1,tricipiti:.7,petto:.6,addome:.5,bicipiti:.4,quadricipiti:.3,femorali:.3,glutei:.3,polpacci:.2}],
+ corsa:['Corsa',{polpacci:1,quadricipiti:.9,femorali:.8,glutei:.7,addome:.3},30],
+ bici:['Bici',{quadricipiti:1,glutei:.7,femorali:.5,polpacci:.5},60],
+ calcio:['Calcio',{quadricipiti:1,femorali:.9,polpacci:.9,glutei:.7,addome:.4},60],
+ camminata:['Camminata',{polpacci:.35,quadricipiti:.2,glutei:.2,femorali:.2},45],
+ racchette:['Padel o tennis',{spalle:.8,quadricipiti:.7,polpacci:.8,glutei:.5,addome:.5,tricipiti:.4},60],
+ altro:['Altro sport',{quadricipiti:.5,polpacci:.5,glutei:.4,addome:.4,schiena:.3,spalle:.3},60]};
+/* ognuno ha i suoi orari: la durata si imposta una volta nella scheda */
+const minutes=k=>sport().min?.[k]||SPORT[k][2]||60;
 const sport=()=>{const x=S.sport=S.sport||{};x.days=x.days||{};x.log=x.log||[];for(const k in SPORT)x.days[k]=x.days[k]||[];return x};
 function analyse(at=Date.now()){
  const top={},feel={};S.log.forEach(l=>{top[l.k]=Math.max(top[l.k]||0,e1(l));if(l.feel)feel[l.date+l.k]=l.feel});
@@ -85,20 +93,21 @@ document.head.append(style);
 const base=window.render;
 /* nella scheda, sotto il giorno scelto, ci sono anche le altre attività */
 function planSport(){const x=sport(),h=[...app.querySelectorAll('h2')].find(e=>e.textContent.startsWith('Esercizi di'));if(!h)return;
- h.insertAdjacentHTML('beforebegin',`<h2>Altre attività di ${DAYS[edit].toLowerCase()}</h2><div class="row">${Object.entries(SPORT).map(([k,v])=>`<button data-a="spd" data-v="${k}:${edit}" class="${x.days[k].includes(edit)?'on':''}" aria-pressed="${x.days[k].includes(edit)}">${v[0]}</button>`).join('')}</div>`);
+ h.insertAdjacentHTML('beforebegin',`<h2>Altre attività di ${DAYS[edit].toLowerCase()}</h2><div class="row">${Object.entries(SPORT).map(([k,v])=>`<button data-a="spd" data-v="${k}:${edit}" class="${x.days[k].includes(edit)?'on':''}" aria-pressed="${x.days[k].includes(edit)}">${v[0]}</button>`).join('')}</div>${Object.keys(SPORT).filter(k=>x.days[k].includes(edit)).map(k=>`<p class="m">Durata ${SPORT[k][0]} (minuti)</p><div class="row">${[30,45,60,90].map(m=>`<button data-a="spmin" data-v="${k}:${m}" class="${minutes(k)===m?'on':''}">${m}</button>`).join('')}</div>`).join('')}`);
  app.querySelectorAll('[data-a=pick]').forEach(b=>{const i=+b.dataset.v;if(!(S.days[i]||[]).length&&Object.keys(SPORT).some(k=>x.days[k].includes(i)))b.textContent+=' •'});
  const note=[...app.querySelectorAll('p')].find(e=>e.textContent.startsWith('Nessun esercizio aggiunto'));if(note)note.textContent='Un giorno senza esercizi e senza attività è di riposo.'}
 window.render=function(){base();if(setup){if(setup!==1)planSport();return}if(tab===1)app.innerHTML=view();
  if(tab===4){const x=sport();app.querySelectorAll('.week i').forEach((c,i)=>{if(!c.className&&Object.keys(SPORT).some(k=>x.days[k].includes(i)))c.className='p'});}
  if(tab===4){const x=sport(),names=Object.keys(SPORT).filter(k=>x.days[k].includes(wd(new Date()))),done=k=>x.log.some(l=>l.s===k&&l.date===today());
   names.slice().reverse().forEach(k=>{const l=x.log.find(l=>l.s===k&&l.date===today());app.querySelector('.week')?.insertAdjacentHTML('afterend',l
-   ?`<div class="card"><div><b>${SPORT[k][0]} fatto</b><div class="m">${l.eff} · conta nel recupero</div></div><button data-a="spdel" data-v="${l.t}">Annulla</button></div>`
+   ?`<div class="card"><div><b>Fatto: ${SPORT[k][0]}</b><div class="m">${l.eff} · conta nel recupero</div></div><button data-a="spdel" data-v="${l.t}">Annulla</button></div>`
    :`<div class="box"><b>Oggi: ${SPORT[k][0]}</b><p class="m">Quando hai finito, tocca com'è andata.</p><div class="row">${['Facile','Giusta','Dura'].map(e=>`<button data-a="spdone" data-v="${k}:${e}">${e}</button>`).join('')}</div></div>`)})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a,v=b.dataset.v,keep=()=>{save();render();window.dispatchEvent(new Event('palestra-changed'))};
  if(a==='rcm'){sel=v;render()}
- else if(a==='spdone'){const[k,eff]=v.split(':');if(!sport().log.some(l=>l.s===k&&l.date===today())){sport().log.push({s:k,min:60,eff,date:today(),t:Date.now()});sport().log=sport().log.slice(-300);keep()}}
+ else if(a==='spdone'){const[k,eff]=v.split(':');if(!sport().log.some(l=>l.s===k&&l.date===today())){sport().log.push({s:k,min:minutes(k),eff,date:today(),t:Date.now()});sport().log=sport().log.slice(-300);keep()}}
  else if(a==='spdel'){const x=sport();x.log=x.log.filter(l=>l.t!==+v);keep()}
+ else if(a==='spmin'){const[k,m]=v.split(':'),x=sport();(x.min=x.min||{})[k]=+m;keep()}
  else if(a==='spd'){const[k,i]=v.split(':'),d=sport().days[k],n=d.indexOf(+i);n<0?d.push(+i):d.splice(n,1);keep()}
 else if(b.dataset.a==='tab'&&b.dataset.v==='1')scrollTo(0,0)});
 document.addEventListener('keydown',e=>{const b=e.target.closest?.('.rc-m');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel=b.dataset.v;render()}});
