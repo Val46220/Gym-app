@@ -72,7 +72,7 @@ const chips=(act,items,cur)=>`<div class="row">${items.map(([v,t])=>`<button dat
 function sportView(){const x=sport(),done=x.log.filter(l=>l.date===today()),names=Object.entries(SPORT).map(([k,v])=>[k,v[0]]);
  return`<h2 id="sport">Boxe e nuoto</h2><div class="box"><h2>Registra oggi</h2>${chips('spk',names,v=>v===pick.s)}${chips('spm',[30,45,60,90].map(m=>[m,m+' min']),v=>v===pick.min)}${chips('spe',['Facile','Giusta','Dura'].map(e=>[e,e]),v=>v===pick.eff)}
  <button class="go" data-a="spadd">Registra ${SPORT[pick.s][0]}</button>${done.map(l=>`<div class="li"><span>${SPORT[l.s][0]} · ${l.min} min · ${l.eff}</span><button data-a="spdel" data-v="${l.t}" aria-label="Elimina">×</button></div>`).join('')}</div>
- <div class="box"><h2>I tuoi giorni</h2>${names.map(([k,n])=>`<p class="m">${n}</p><div class="rc-days">${DAYS.map((d,i)=>`<button data-a="spd" data-v="${k}:${i}" class="${x.days[k].includes(i)?'on':''}" aria-label="${n} ${d}" aria-pressed="${x.days[k].includes(i)}">${d[0]}</button>`).join('')}</div>`).join('')}</div>`}
+ <p class="m">I giorni di boxe e nuoto si scelgono nella scheda, insieme agli esercizi.</p>`}
 
 const style=document.createElement('style');style.textContent=`
 .rc-bodies{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--soft);border-radius:18px;padding:14px 8px;margin-top:16px}.rc-bodies>svg{position:absolute}.rc-bodies figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}.rc-bodies figure svg{width:100%;display:block}
@@ -89,7 +89,13 @@ document.head.append(style);
 
 // si aggancia alla schermata senza modificare quelle esistenti
 const base=window.render;
-window.render=function(){base();if(setup)return;if(tab===1)app.innerHTML=view();
+/* nella scheda, sotto il giorno scelto, ci sono anche le altre attività */
+function planSport(){const x=sport(),h=[...app.querySelectorAll('h2')].find(e=>e.textContent.startsWith('Esercizi di'));if(!h)return;
+ h.insertAdjacentHTML('beforebegin',`<h2>Altre attività di ${DAYS[edit].toLowerCase()}</h2><div class="row">${Object.entries(SPORT).map(([k,v])=>`<button data-a="spd" data-v="${k}:${edit}" class="${x.days[k].includes(edit)?'on':''}" aria-pressed="${x.days[k].includes(edit)}">${v[0]}</button>`).join('')}</div>`);
+ app.querySelectorAll('[data-a=pick]').forEach(b=>{const i=+b.dataset.v;if(!(S.days[i]||[]).length&&Object.keys(SPORT).some(k=>x.days[k].includes(i)))b.textContent+=' •'});
+ const note=[...app.querySelectorAll('p')].find(e=>e.textContent.startsWith('Nessun esercizio aggiunto'));if(note)note.textContent='Un giorno senza esercizi e senza attività è di riposo.'}
+window.render=function(){base();if(setup){if(setup!==1)planSport();return}if(tab===1)app.innerHTML=view();
+ if(tab===4){const x=sport();app.querySelectorAll('.week i').forEach((c,i)=>{if(!c.className&&Object.keys(SPORT).some(k=>x.days[k].includes(i)))c.className='p'});}
  if(tab===4){const x=sport(),names=Object.keys(SPORT).filter(k=>x.days[k].includes(wd(new Date()))),done=k=>x.log.some(l=>l.s===k&&l.date===today());
   if(names.length)app.querySelector('.week')?.insertAdjacentHTML('afterend',`<div class="card"><div><b>Oggi: ${names.map(k=>SPORT[k][0]).join(' e ')}</b><div class="m">${names.every(done)?'Registrato':'Registralo quando hai finito'}</div></div><button data-a="spgo" data-v="${names.find(k=>!done(k))||names[0]}">Apri</button></div>`)}};
 // cancella i dati di Salute salvati dalla versione precedente
